@@ -7,7 +7,7 @@ import {sortColumnRecords} from '../common_v2/atoms/query-state.js';
 import {confirmSave,confirmSaveComplete} from '../common_v2/atoms/confirm-save.js';
 import {confirmCancelWork} from '../common_v2/atoms/cancel-work.js';
 import {invokeAccount} from './account-api.js';
-import {supportScreen,canCreate,validPurpose,validEnd,statusOf,openState,canEnter} from './support.js?v=20261213-support-v2';
+import {supportScreen,canCreate,validPurpose,validEnd,statusOf,openState,canEnter} from './support.js?v=20261213-support-v3';
 import {compareFields,formatChangeReview} from '../common_v2/atoms/change-review.js';
 const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{storageKey:'next-erp-system-admin'}});
 const $=id=>document.getElementById(id), app=$('app'), auth=$('auth-panel'), status=$('portal-status');
