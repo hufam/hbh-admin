@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>HBH ERP 업무계정 연결 승인</title><link rel="stylesheet" href="./css/portal.css"><link rel="icon" href="./favicon.svg"></head>
+<body><header class="top"><div class="top-inner"><div><div class="eyebrow">HBH ERP</div><h1>업무계정 연결 승인</h1><p>계정 소유자 본인 확인</p></div></div></header>
+<main><section class="login-card password-card"><div class="login-brand">HBH ERP</div><h2>기존 업무계정 연결</h2><p>본인의 기존 업무용 이메일과 비밀번호로 로그인하고 연결할 회사 및 권한을 확인하십시오. 시스템관리용 계정은 연결할 수 없습니다.</p>
+<form id="owner-login" hidden><label for="owner-email">업무용 이메일</label><input id="owner-email" type="email" autocomplete="username" required><label for="owner-password">기존 비밀번호</label><input id="owner-password" type="password" autocomplete="current-password" required><button id="login-button" type="submit">본인 확인</button></form>
+<section id="review" hidden><h3>연결 요청 내용</h3><dl><dt>회사</dt><dd id="company-name"></dd><dt>사번 / 성명</dt><dd id="employee-name"></dd><dt>회사 접속권한</dt><dd id="role"></dd><dt>유효기간</dt><dd id="expires"></dd></dl><div class="actions"><button id="decline" type="button">취소</button><button id="approve" class="primary" type="button">확인 및 연결 동의</button></div></section>
+<p id="login-message" role="status" aria-live="polite"></p></section></main><script type="module" src="./js/account-link.js"></script></body></html>
