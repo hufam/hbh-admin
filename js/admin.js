@@ -7,13 +7,15 @@ import {sortColumnRecords} from '../common_v2/atoms/query-state.js';
 import {confirmSave,confirmSaveComplete} from '../common_v2/atoms/confirm-save.js';
 import {confirmCancelWork} from '../common_v2/atoms/cancel-work.js';
 import {invokeAccount} from './account-api.js';
-import {supportScreen,canCreate,validPurpose,validEnd,statusOf,openState,canEnter} from './support.js?v=20261213-support-v3';
+import {supportScreen,canCreate,validPurpose,validEnd,statusOf,openState,canEnter} from './support.js?v=20261213-support-v4';
 import {compareFields,formatChangeReview} from '../common_v2/atoms/change-review.js';
 const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{storageKey:'next-erp-system-admin'}});
 const $=id=>document.getElementById(id), app=$('app'), auth=$('auth-panel'), status=$('portal-status');
 let companies=[],rows=[],mode='companies',company='',draft={},original={},employee=null,busy=false,sort={key:'company_code',dir:1},pn=1,allowed=false;
 let category='',searchExpanded=true,masterModules=[],bootstrap=null,approvalUrl='',approvalExpires='';
-let supportView='list',supportSelected=null,supportLogs=[],supportMore=false;
+let supportView='list',supportSelected=null,supportLogs=[],supportMore=false,supportFresh=false;
+const supportTabs=new Map();
+let supportRefreshPending=false;
 const accountModes=['users','account','bootstrap-create','account-email','approval'];
 const today=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
 const canBootstrap=()=>!!bootstrap&&companies.some(c=>String(c.id)===company&&c.active_yn==='Y');
@@ -30,12 +32,12 @@ async function start(){await verify();allowed=true;auth.hidden=true;auth.replace
 async function load(next=mode){
  await verify(); companies=await rpc('rpc_admin_company_query');
  if(!companies.some(c=>String(c.id)===company))company=String(companies[0]?.id??'');
- mode=next; supportView='list';supportSelected=null;supportLogs=[];supportMore=false; bootstrap=null; approvalUrl=''; approvalExpires=''; rows=[];draft={};original={};employee=null;render();
+ mode=next; supportFresh=false; supportView='list';supportSelected=null;supportLogs=[];supportMore=false; bootstrap=null; approvalUrl=''; approvalExpires=''; rows=[];draft={};original={};employee=null;render();
  if(['modules','modulemaster'].includes(mode))masterModules=await rpc('rpc_admin_module_query');
  if(mode==='modulemaster')rows=masterModules;
  else if(mode==='companies')rows=companies;
  else if(company&&mode==='modules')rows=await rpc('rpc_admin_company_module_query',{p_company_id:Number(company)});
- else if(company&&mode==='support')rows=await rpc('rpc_support_request_query',{p_company_id:Number(company)});
+ else if(company&&mode==='support'){rows=await rpc('rpc_support_request_query',{p_company_id:Number(company)})??[];supportFresh=true;}
  else if(company&&mode==='users'){
   rows=await rpc('rpc_system_company_admin_query',{p_company_id:Number(company)});
   if(companies.some(c=>String(c.id)===company&&c.active_yn==='Y')&&!rows.some(r=>r.effective_admin)){
@@ -70,7 +72,7 @@ else if(mode==='approval'){
  children.push(form({title:'본인 승인 링크',fields:[],tools:[action('승인 링크 복사','copy-approval',{variant:'primary'}),action('목록으로','cancel')],noticeText:'계정 소유자에게 링크를 안전하게 전달하십시오. 유효기간 30분, 만료: '+approvalExpires+' / 승인 완료 후 목록을 새로 조회하십시오.'}));
  children.push('<div class="cv2-card" style="padding:12px;overflow-wrap:anywhere"><label for="approval-url">승인 링크</label><textarea id="approval-url" readonly rows="4" style="width:100%;margin-top:6px">'+esc(approvalUrl)+'</textarea></div>');
 }
-else if(mode==='support'){const c=companies.find(x=>String(x.id)===company);if(c)children.push(...supportScreen({company:c,rows,view:supportView,selected:supportSelected,draft,logs:supportLogs,more:supportMore,pageNumber:pn}));else children.push(notice('사용회사를 먼저 등록하십시오.'));}
+else if(mode==='support'){const c=companies.find(x=>String(x.id)===company);if(c)children.push(...supportScreen({company:c,rows,view:supportView,selected:supportSelected,draft,logs:supportLogs,more:supportMore,pageNumber:pn,fresh:supportFresh}));else children.push(notice('사용회사를 먼저 등록하십시오.'));}
 else {let columns,extraColumns=[],extraCells,display=rows;if(mode==='companies'){columns=[col('company_code','회사코드'),col('company_name','회사명'),col('active_yn','사용'),col('portal_url','접속 URL')];display=rows.map(r=>({...r,portal_url:portalLink(r.company_code)}));tools=[action('등록','create',{variant:'primary'})];extraColumns=[{label:'실행'}];extraCells=r=>[executionCell([action('복사','copy:'+r.id),action('수정','edit:'+r.id),action('관리자 설정','company-admin:'+r.id)])];}else if(mode==='modulemaster'){columns=[col('category','Category'),col('module_code','모듈코드'),col('module_name','모듈명'),col('display_order','순서'),{...col('dev_status','개발상태'),render:v=>v==='COMPLETED'?'개발완료':'개발예정'},col('web_url','WEB 주소'),col('active_yn','사용')];display=rows.filter(r=>!category||r.category===category);tools=[action('등록','master-create',{variant:'primary'})];extraColumns=[{label:'실행'}];extraCells=r=>[executionCell([action('수정','master-edit:'+r.module_code),action('삭제','master-delete:'+r.module_code,{disabled:r.dev_status==='COMPLETED'})])];}else if(mode==='modules'){columns=[col('category','Category'),col('module_code','모듈코드'),col('module_name','모듈명'),col('display_order','순서')];display=rows.map(r=>({...r,category:categoryOf(r),active_yn:draft[r.module_code]??r.active_yn})).filter(r=>!category||r.category===category);columns.push({...col('active_yn','사용'),render:(v,r)=>`<label class="cv2-auth-permission${Object.hasOwn(draft,r.module_code)?' is-changed':''}"><span>${v==='Y'?'사용':'미사용'}</span><input type="checkbox" data-module="${esc(r.module_code)}" aria-label="${esc(r.module_name+' 사용 여부')}" ${v==='Y'?'checked':''}></label>`});tools=[action('전체사용','module-all-y'),action('전체미사용','module-all-n'),action('수정취소','module-cancel',{disabled:!dirty()}),action('수정저장','module-save',{variant:'primary',disabled:!dirty()})];}else{columns=[col('emp_no','사번'),col('emp_name','관리자명'),col('email','이메일'),col('user_role','권한'),col('access_active_yn','접속 사용'),col('admin_status','유효 관리자')];display=rows.map(r=>({...r,admin_status:r.system_account?'시스템 계정 (업무 제외)':r.effective_admin?'정상':'미활성'}));}const p=paginateRecords(sortColumnRecords(display,sort),pn);pn=p.pageNumber;children.push(list({title:mode==='modulemaster'?'모듈 기본정보관리':labels[mode],meta:'전체 '+display.length+'건',columns,records:p.records,sort,extraColumns,extraCells,tools,pageNumber:pn,pages:p.pages}));
  if(mode==='users'){
   if(canBootstrap()){
@@ -81,6 +83,50 @@ else {let columns,extraColumns=[],extraCells,display=rows;if(mode==='companies')
 }
 app.innerHTML=page({title:(['modulemaster','modulecreate','moduleedit'].includes(mode)?labels.modules:labels[mode])|| (accountModes.includes(mode)?labels.users:'사용회사관리'),primary:[],hiddenHeaderActions:['reset','close'],children});const pw=app.querySelector('[data-key="password"]');if(pw)pw.autocomplete='new-password';const disclosure=app.querySelector('.cv2-search-disclosure');if(disclosure)disclosure.addEventListener('toggle',()=>{searchExpanded=disclosure.open;});}
 function cancelOK(){return !dirty()||confirmCancelWork(['create','account','bootstrap-create'].includes(mode)?'register':'edit',true);}
+// Refresh the server-authoritative state without resetting filters or unsaved forms.
+async function refreshSupportRows() {
+ const requestedCompany=company;
+ try {
+  const next=await rpc('rpc_support_request_query',{p_company_id:Number(requestedCompany)});
+  if(!allowed||mode!=='support'||company!==requestedCompany)return false;
+  if(!Array.isArray(next))throw Error('유지보수 상태 확인 실패');
+  const changed=!supportFresh||JSON.stringify(rows)!==JSON.stringify(next);
+  rows=next;supportFresh=true;
+  // Close a support window opened by this admin if its exact request is no longer ACTIVE.
+  for(const [key,entry] of supportTabs){
+   if(entry.tab.closed){supportTabs.delete(key);continue;}
+   if(String(entry.companyId)!==requestedCompany)continue;
+   const current=rows.find(x=>x.request_id===key);
+   if(!current||statusOf(current)!=='ACTIVE'||!canEnter(current)){
+    try{entry.tab.close()}catch{}supportTabs.delete(key);
+   }
+  }
+  if(changed&&(supportView==='list'||supportView==='detail'))render();
+  return true;
+ }catch(error){
+  if(allowed&&mode==='support'&&company===requestedCompany){
+   const changed=supportFresh;supportFresh=false;
+   if(changed&&(supportView==='list'||supportView==='detail'))render();
+   msg('유지보수 상태를 확인할 수 없습니다. ERP 접속을 차단합니다.',true);
+  }
+  return false;
+ }
+}
+async function pollSupport(force=false){
+ if(!allowed||mode!=='support'||!company||!['list','detail'].includes(supportView))return;
+ if(force)supportRefreshPending=true;
+ if(busy||(!supportRefreshPending&&document.hidden))return;
+ supportRefreshPending=false;
+ busy=true;try{await refreshSupportRows();}finally{busy=false;if(supportRefreshPending)void pollSupport(true);}
+}
+try {
+ const supportChannel=new BroadcastChannel('hbh_support_changed_v1');
+ supportChannel.onmessage=event=>{if(event.data?.type==='SUPPORT_CHANGED')void pollSupport(true)};
+} catch {}
+window.setInterval(()=>{void pollSupport()},5000);
+window.addEventListener('focus',()=>{void pollSupport(true)});
+window.addEventListener('pageshow',()=>{void pollSupport(true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollSupport(true)});
 async function supportAction(a){
  const c=companies.find(x=>String(x.id)===company); if(!c)return;
  const parts=a.split(':');const op=parts[1];const id=parts[2]||supportSelected;
@@ -89,16 +135,28 @@ async function supportAction(a){
  if(op==='save'){if(supportView!=='create'||!validPurpose(draft)||!canCreate(c,rows))return;if(!confirmSave(c.company_name+' 유지보수 요청을 등록하시겠습니까?'))return;await rpc('rpc_support_request_create',{p_company_id:Number(c.id),p_purpose:draft.support_purpose.trim(),p_requested_mode:draft.support_mode});await load('support');msg('유지보수 요청이 등록되었습니다. 회사 ADMIN 승인이 필요합니다.');return;}
  const r=rows.find(x=>x.request_id===id); if(!r)return;
  if(op==='enter'){
-  if(!canEnter(r)||c.active_yn!=='Y')return;
+  if(!supportFresh||!canEnter(r)||c.active_yn!=='Y'){await refreshSupportRows();return;}
   if(statusOf(r)==='APPROVED'&&!confirmSave(c.company_name+' 유지보수를 시작하시겠습니까?'))return;
+  // Reserve the popup synchronously, but never navigate to ERP before BOTH server checks pass.
   const tab=window.open('about:blank','hbh_support_'+id.replace(/-/g,'_'));
   if(!tab){msg('팝업이 차단되었습니다. 새 탭을 허용하십시오.',true);return;}
+  supportTabs.delete(id);
   try{
+   if(!await refreshSupportRows())throw Error('유지보수 상태 확인 실패');
+   const current=rows.find(x=>x.request_id===id);
+   if(!current||!canEnter(current)||String(current.company_id)!==String(c.id))throw Error('유효한 승인 없음');
    await rpc('rpc_support_request_start',{p_request_id:id});
+   const access=await rpc('rpc_support_company_list');
+   const permitted=Array.isArray(access)&&access.some(x=>x.request_id===id&&String(x.company_id)===String(c.id)&&x.company_code===c.company_code&&x.user_role==='SUPPORT_'+current.approved_mode&&Date.parse(x.expires_at)>Date.now());
+   if(!permitted)throw Error('유효한 승인 없음');
    const url=new URL(portalLink(c.company_code));url.searchParams.set('support','1');url.searchParams.set('request',id);
-   tab.location.replace(url.href);tab.focus();
-  }catch(error){try{tab.close();}catch{}throw error;}
-  await load('support');msg('유지보수 접속을 시작했습니다. 승인기간 및 권한을 준수하십시오.');return;
+   tab.location.replace(url.href);supportTabs.set(id,{tab,companyId:c.id});tab.focus();
+  }catch(error){
+   try{tab.close()}catch{}supportTabs.delete(id);
+   await refreshSupportRows();
+   msg('ERP 접속 차단: '+(error.message||'유효한 승인 확인 실패'),true);return;
+  }
+  if(await refreshSupportRows()&&supportTabs.has(id))msg('유지보수 접속을 시작했습니다. 승인기간 및 권한을 준수하십시오.');return;
  }
  if(op==='detail'){const result=await rpc('rpc_support_work_log_query',{p_request_id:id,p_before_id:null});supportSelected=id;supportView='detail';supportLogs=result??[];supportMore=supportLogs.length===200;draft={};original={};render();return;}
  if(op==='more'&&supportView==='detail'&&supportMore&&supportLogs.length){const result=await rpc('rpc_support_work_log_query',{p_request_id:id,p_before_id:supportLogs.at(-1).id});supportLogs.push(...(result??[]));supportMore=(result??[]).length===200;render();return;}
@@ -131,7 +189,7 @@ if(a==='module-all-y'||a==='module-all-n'){const v=a==='module-all-y'?'Y':'N';dr
   await invokeAccount(client,{action:'create',company_id:Number(company),employee_id:Number(employee.employee_id),user_role:'ADMIN',password,email_verified_by_admin:true});
  }
  confirmSaveComplete(current==='bootstrap-create'?'사원 등록 완료. 목록에서 계정 설정을 진행하십시오.':'저장되었습니다.');await load(accountModes.includes(current)?'users':'companies');
-}}catch(e){msg(e.message||'처리 실패',true);}finally{busy=false;}}
+}}catch(e){msg(e.message||'처리 실패',true);}finally{busy=false;if(supportRefreshPending)void pollSupport(true);}}
 bindActions(app,run);bindInputs(app,async(e,t)=>{if(busy)return;if(t.closest('.cv2-search-disclosure')&&['modules','modulemaster'].includes(mode))return;if((t.dataset.filter||t.dataset.key)==='module_category'){if(e.type==='change'){category=t.value;pn=1;render();}return;}if((t.dataset.filter||t.dataset.key)==='company'){if(e.type!=='change')return;if(!cancelOK()){t.value=company;return;}busy=true;try{company=t.value;await load();}catch(x){msg(x.message,true);}finally{busy=false;}return;}if(t.dataset.module){if(e.type!=='change')return;const k=t.dataset.module,v=t.checked?'Y':'N';if(v===rows.find(r=>r.module_code===k)?.active_yn)delete draft[k];else draft[k]=v;const label=t.closest('label');label.classList.toggle('is-changed',Object.hasOwn(draft,k));label.querySelector('span').textContent=t.checked?'사용':'미사용';syncDirtyButton(app,'module-save',dirty());syncDirtyButton(app,'module-cancel',dirty());return;}if(mode==='support'&&t.dataset.key?.startsWith('support_')){draft[t.dataset.key]=t.value;if(supportView==='create')syncDirtyButton(app,'support:save',validPurpose(draft)&&canCreate(companies.find(x=>String(x.id)===company),rows));else if(supportView==='end')syncDirtyButton(app,'support:end-save',validEnd(draft,rows.find(x=>x.request_id===supportSelected)));return;}if(t.dataset.key){if(mode==='account'&&t.dataset.key==='method'){if(e.type!=='change')return;draft={method:t.value,password:'',verified:'N'};render();return;}draft[t.dataset.key]=t.value;syncDirtyButton(app,['modulecreate','moduleedit'].includes(mode)?'master-save':'save',valid());}});
 $('logout-button').onclick=async()=>{if(busy)return;if(!cancelOK())return;await client.auth.signOut({scope:'local'});login();};
 (async()=>{try{const {data}=await client.auth.getSession();if(data.session)await start();else login();}catch{await client.auth.signOut({scope:'local'});login('시스템 관리자 인증이 필요합니다.');}})();
