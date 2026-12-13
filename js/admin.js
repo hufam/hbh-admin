@@ -7,7 +7,7 @@ import {sortColumnRecords} from '../common_v2/atoms/query-state.js';
 import {confirmSave,confirmSaveComplete} from '../common_v2/atoms/confirm-save.js';
 import {confirmCancelWork} from '../common_v2/atoms/cancel-work.js';
 import {invokeAccount} from './account-api.js';
-import {supportScreen,canCreate,validPurpose,validEnd,statusOf,openState} from './support.js?v=20261213-support-v1';
+import {supportScreen,canCreate,validPurpose,validEnd,statusOf,openState,canEnter} from './support.js?v=20261213-support-v2';
 import {compareFields,formatChangeReview} from '../common_v2/atoms/change-review.js';
 const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{storageKey:'next-erp-system-admin'}});
 const $=id=>document.getElementById(id), app=$('app'), auth=$('auth-panel'), status=$('portal-status');
@@ -88,6 +88,18 @@ async function supportAction(a){
  if(op==='create'){if(!canCreate(c,rows))return;supportView='create';draft={support_mode:'READ',support_purpose:''};original={...draft};render();return;}
  if(op==='save'){if(supportView!=='create'||!validPurpose(draft)||!canCreate(c,rows))return;if(!confirmSave(c.company_name+' 유지보수 요청을 등록하시겠습니까?'))return;await rpc('rpc_support_request_create',{p_company_id:Number(c.id),p_purpose:draft.support_purpose.trim(),p_requested_mode:draft.support_mode});await load('support');msg('유지보수 요청이 등록되었습니다. 회사 ADMIN 승인이 필요합니다.');return;}
  const r=rows.find(x=>x.request_id===id); if(!r)return;
+ if(op==='enter'){
+  if(!canEnter(r)||c.active_yn!=='Y')return;
+  if(statusOf(r)==='APPROVED'&&!confirmSave(c.company_name+' 유지보수를 시작하시겠습니까?'))return;
+  const tab=window.open('about:blank','hbh_support_'+id.replace(/-/g,'_'));
+  if(!tab){msg('팝업이 차단되었습니다. 새 탭을 허용하십시오.',true);return;}
+  try{
+   await rpc('rpc_support_request_start',{p_request_id:id});
+   const url=new URL(portalLink(c.company_code));url.searchParams.set('support','1');url.searchParams.set('request',id);
+   tab.location.replace(url.href);tab.focus();
+  }catch(error){try{tab.close();}catch{}throw error;}
+  await load('support');msg('유지보수 접속을 시작했습니다. 승인기간 및 권한을 준수하십시오.');return;
+ }
  if(op==='detail'){const result=await rpc('rpc_support_work_log_query',{p_request_id:id,p_before_id:null});supportSelected=id;supportView='detail';supportLogs=result??[];supportMore=supportLogs.length===200;draft={};original={};render();return;}
  if(op==='more'&&supportView==='detail'&&supportMore&&supportLogs.length){const result=await rpc('rpc_support_work_log_query',{p_request_id:id,p_before_id:supportLogs.at(-1).id});supportLogs.push(...(result??[]));supportMore=(result??[]).length===200;render();return;}
  if(op==='end'&&openState(statusOf(r))){supportSelected=id;supportView='end';draft={support_note:''};original={...draft};render();return;}
