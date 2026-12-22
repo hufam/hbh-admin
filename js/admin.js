@@ -1,4 +1,3 @@
-import {createOperationGuide} from './operation-guide.js?v=20261222-2';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './supabase-config.js';
 import {page,form,search,list,action,executionCell,notice} from '../common_v2/assemblies/components.js';
@@ -45,7 +44,7 @@ const portalLink=code=>'https://hufam.github.io/hbh-portal/?company='+encodeURIC
 const flags=['Y','N'];
 const msg=(s='',error=false)=>{status.textContent=s;status.classList.toggle('error',error);scheduleFit()};
 async function rpc(name,args={}){const {data,error}=await client.rpc(name,args);if(error)throw error;return data;}
-const operationGuide=createOperationGuide(rpc);
+let guideWindow=null;const operationGuide={open(){if(guideWindow&&!guideWindow.closed){guideWindow.focus();return}guideWindow=window.open('./operation-guide.html','hbh-system-operation-guide','popup,width=1450,height=900,resizable=yes,scrollbars=yes');if(!guideWindow)location.href='./operation-guide.html'},close(){if(guideWindow&&!guideWindow.closed)guideWindow.close();guideWindow=null}};
 $('operation-guide-button').onclick=()=>{if(allowed)operationGuide.open()};
 async function verify(){if(await rpc('fn_is_system_admin')!==true)throw Error('시스템 관리자 권한 없음');}
 function login(message=''){operationGuide.close();$('operation-guide-button').hidden=true;allowed=false;app.hidden=true;app.replaceChildren();$('logout-button').hidden=true;$('user-label').textContent='';auth.hidden=false;auth.innerHTML='<div class="login-card"><div class="login-brand">HBH ERP</div><h2>시스템 관리자 로그인</h2><form id="login-form"><label for="email">이메일</label><input id="email" type="email" autocomplete="username" required><label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password" required><button id="login-button">로그인</button></form></div>';msg(message,!!message);$('login-form').onsubmit=async e=>{e.preventDefault();$('login-button').disabled=true;try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('pw').value});if(error)throw error;await start();}catch{await client.auth.signOut({scope:'local'});login('로그인 또는 시스템 관리자 권한 확인 실패');}};}

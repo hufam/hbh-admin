@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#123d63">
+  <title>HBH ERP | 운영가이드 관리</title>
+  <link rel="icon" href="./favicon.ico">
+  <link rel="stylesheet" href="./css/operation-guide.css?v=20261222-hrformat1">
+</head>
+<body>
+  <header class="guide-header">
+    <div><a href="./index.html" class="brand">HBH ERP SYSTEM ADMIN</a><h1>운영가이드 관리</h1></div>
+    <div class="header-actions"><span id="role" hidden></span><button id="refresh" type="button" hidden>새로고침</button><button id="close" type="button">닫기</button></div>
+  </header>
+  <main>
+    <p id="message" role="status" aria-live="polite">로그인 및 조회 권한 확인 중...</p>
+    <section id="unavailable" hidden><a href="./index.html">시스템관리로 이동</a> <button id="retry" type="button">다시 확인</button></section>
+    <section id="workspace" hidden>
+      <nav id="categories" aria-label="가이드 분류">
+        <button type="button" data-category="DESIGN" hidden>설계기준</button>
+        <button type="button" data-category="USAGE">사용설명</button>
+        <button type="button" data-category="NOTICE">주의사항</button><button type="button" data-category="ADMIN">SYSTEM ADMIN</button>
+      </nav>
+      <div class="guide-layout">
+        <aside class="list-panel" aria-label="가이드 목록">
+          <div class="list-controls">
+            <label for="search">검색</label>
+            <input type="search" id="search" placeholder="제목·내용 검색" autocomplete="off">
+            <div class="list-tools"><span id="count"></span><label id="inactive-wrap" hidden><input type="checkbox" id="inactive"> 미사용 포함</label><button id="add" type="button" class="primary" hidden>신규 등록</button></div>
+          </div>
+          <ul id="list" tabindex="0" aria-label="가이드 목록"></ul>
+        </aside>
+        <section class="detail-panel" aria-label="가이드 상세">
+          <div id="empty">항목을 선택하십시오.</div>
+          <article id="article" hidden>
+            <div class="detail-title"><div><p id="article-meta" class="meta"></p><h2 id="article-title"></h2><p id="article-updated" class="meta"></p></div>
+              <div id="admin-tools" hidden><button id="history" type="button">변경이력</button><button id="edit" type="button" class="primary">수정</button></div>
+            </div>
+            <div id="article-body" class="markdown" tabindex="0" role="region" aria-label="설명서 본문"></div>
+          </article>
+          <form id="editor" hidden>
+            <div class="editor-heading"><h2 id="editor-title">가이드 수정</h2>
+              <p id="editor-meta" class="meta"></p></div>
+            <div id="editor-scroll" class="editor-scroll" tabindex="0" role="region" aria-label="설명서 편집 내용">
+            <div class="form-grid"><label>분류<select id="edit-category"><option value="DESIGN">설계기준</option><option value="USAGE">사용설명</option><option value="NOTICE">주의사항</option></select></label><label>표시순서<input id="edit-order" type="number" min="0" max="9999" step="1" required></label><label>사용상태<select id="edit-active"><option value="Y">사용</option><option value="N">미사용</option></select></label></div>
+            <div class="form-grid"><label>열람대상<select id="edit-audience"><option value="COMPANY_ADMIN">회사 ADMIN</option><option value="ALL_USERS">전체 사용자</option><option value="SYSTEM_ADMIN">SYSTEM ADMIN</option></select></label><label>연결 모듈<select id="edit-module"><option value="">공통</option></select></label></div><label id="pin-wrap" class="check"><input id="edit-pin" type="checkbox"> 업무 Dashboard NOTICE 상시 표시</label>
+            <label>제목<input id="edit-title" required maxlength="140"></label>
+            <label>내용 (Markdown)<textarea id="edit-body" required maxlength="60000" rows="16" placeholder="제목, 목록, 표 등을 입력합니다."></textarea></label>
+            <label>변경사유<textarea id="edit-reason" required maxlength="2000" rows="3"></textarea></label><div id="preview-panel" class="markdown" hidden></div>
+            </div>
+            <div class="editor-actions"><button id="preview" type="button">미리보기</button><button id="cancel" type="button">취소</button><button id="save" type="submit" class="primary">저장</button></div>
+          </form>
+          <section id="history-panel" hidden aria-label="변경이력"><div class="detail-title"><h2>변경이력</h2><button id="history-close" type="button">닫기</button></div><p id="history-message" role="status"></p><div id="history-list"></div><div id="history-detail" class="markdown" tabindex="0" role="region" aria-label="변경이력 본문"></div></section>
+        </section>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./js/operation-guide.js?v=20261222-hrformat1"></script>
+</body>
+</html>
